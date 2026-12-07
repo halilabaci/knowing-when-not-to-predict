@@ -1,0 +1,38 @@
+experiment: cifar_resnet18_baseline
+seed: 42
+model:
+  name: cifar_resnet18
+  num_classes: 10
+  weights: null
+data:
+  root: data
+  train_size: 45000
+  val_size: 5000
+  test_size: 10000
+  mean: [0.4914, 0.4822, 0.4465]
+  std: [0.2470, 0.2435, 0.2616]
+  class_names: [airplane, automobile, bird, cat, deer, dog, frog, horse, ship, truck]
+training:
+  epochs: 50
+  batch_size: 128
+  optimizer: sgd
+  learning_rate: 0.1
+  momentum: 0.9
+  weight_decay: 0.0005
+  scheduler: cosine_annealing
+  loss: cross_entropy
+  mixed_precision: true
+calibration:
+  ece_bins: 15
+  temperature_fit_split: validation
+ood:
+  dataset: svhn
+  score_direction: higher_is_ood
+  energy_temperature: 1.0
+  aupr_positive_class: ood
+robustness:
+  corruptions: [gaussian_noise, motion_blur, fog]
+  severities: [1, 2, 3, 4, 5]
+selective:
+  score: max_softmax_probability
+  target_validation_coverages: [0.8, 0.9, 0.95]
