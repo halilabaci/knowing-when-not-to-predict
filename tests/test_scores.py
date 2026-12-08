@@ -1,4 +1,5 @@
 import math
+from sys import float_info
 
 import pytest
 import torch
@@ -93,6 +94,64 @@ def test_scores_support_temperature_outside_logit_dtype_range():
     torch.testing.assert_close(energy(logits, 1e-50), torch.tensor([-1.0], dtype=torch.float64))
     torch.testing.assert_close(
         energy(logits, 1e40), torch.tensor([-1e40 * math.log(3)], dtype=torch.float64)
+    )
+
+
+@pytest.mark.parametrize(
+    "device",
+    [
+        "cpu",
+        pytest.param(
+            "cuda",
+            marks=pytest.mark.skipif(not torch.cuda.is_available(), reason="CUDA is unavailable"),
+        ),
+    ],
+)
+@pytest.mark.parametrize(
+    ("dtype", "magnitude", "temperature", "classes"),
+    [(torch.float32, 3e38, 1.2e38, 10), (torch.float64, 1.5e308, 1e308, 2)],
+)
+def test_scores_match_float64_reference_when_centering_would_overflow(
+    device, dtype, magnitude, temperature, classes
+):
+    logits = torch.tensor([[magnitude] + [-magnitude] * (classes - 1)], dtype=dtype, device=device)
+    reference = logits.cpu().double() / temperature
+
+    torch.testing.assert_close(
+        msp(logits, temperature).cpu(), 1 - reference.softmax(dim=1).amax(dim=1)
+    )
+    torch.testing.assert_close(
+        energy(logits, temperature).cpu(), -temperature * torch.logsumexp(reference, dim=1)
+    )
+
+
+def test_energy_handles_cancellation_after_a_large_correction():
+    logits = torch.full((1, 10), -1.7e308, dtype=torch.float64)
+    expected = logits.new_tensor([(1.7 - math.log(10)) * 1e308])
+
+    torch.testing.assert_close(energy(logits, 1e308), expected)
+
+
+def test_energy_raises_for_a_result_outside_float64_range():
+    with pytest.raises(OverflowError, match="Energy score.*finite"):
+        energy(torch.zeros(1, 10, dtype=torch.float64), float_info.max)
+
+
+def test_scores_keep_normal_float32_dtype_and_values():
+    logits = torch.tensor([[2.5, -1.0, 0.0], [-8.5, 4.5, 2.0]], dtype=torch.float32)
+    temperature = 2.0
+    row_max = logits.amax(dim=1, keepdim=True)
+    centered = (logits - row_max) / temperature
+
+    torch.testing.assert_close(
+        msp(logits, temperature), 1 - centered.softmax(dim=1).amax(dim=1), rtol=0, atol=0
+    )
+    torch.testing.assert_close(maxlogit(logits), -row_max.squeeze(1), rtol=0, atol=0)
+    torch.testing.assert_close(
+        energy(logits, temperature),
+        -row_max.squeeze(1) - temperature * torch.logsumexp(centered, dim=1),
+        rtol=0,
+        atol=0,
     )
 
 

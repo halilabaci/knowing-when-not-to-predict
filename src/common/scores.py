@@ -1,9 +1,11 @@
 """Score floating-point logits of shape (N, K).
 
 Each function returns an (N,) tensor on the input device. Larger values
-indicate stronger OOD evidence.
+indicate stronger OOD evidence. MSP and Energy promote extreme inputs to
+float64 when needed. Energy raises OverflowError for an out-of-range result.
 """
 
+import math
 from numbers import Real
 from sys import float_info
 
@@ -28,15 +30,26 @@ def _scaled_logits(
     if not isinstance(temperature, Real) or not 0 < temperature <= float_info.max:
         raise ValueError("temperature must be a finite positive scalar.")
 
-    scale = temperature
+    temperature = float(temperature)
     limits = torch.finfo(logits.dtype)
-    if temperature < limits.tiny or temperature > limits.max:
-        # Keep extreme temperatures from rounding to zero or infinity in the input dtype.
+    # Leave headroom for both the centered logits and the Energy correction.
+    if logits.dtype != torch.float64 and (
+        temperature < limits.tiny
+        or temperature > limits.max / (2 * max(1, math.log(logits.shape[1])))
+        or logits.detach().abs().amax() > limits.max / 2
+    ):
         logits = logits.double()
+
+    scale = temperature
+    if temperature < float_info.min:
+        # A device scalar avoids reciprocal overflow on CUDA for subnormal T.
         scale = logits.new_tensor(temperature)
 
-    # Subtract the maximum before division so positive logits cannot overflow.
     row_max = logits.amax(dim=1, keepdim=True)
+    if logits.dtype == torch.float64 and temperature >= 1.0:
+        # The half-range subtraction fits even for opposite float64 extremes.
+        return (logits * 0.5 - row_max * 0.5) / (temperature * 0.5), row_max.squeeze(1)
+    # At small T, a negative overflow in the scaled tail contributes zero mass.
     return (logits - row_max) / scale, row_max.squeeze(1)
 
 
@@ -55,4 +68,14 @@ def maxlogit(logits: torch.Tensor) -> torch.Tensor:
 def energy(logits: torch.Tensor, temperature: float = 1.0) -> torch.Tensor:
     """Return temperature-scaled negative logsumexp in each row."""
     scaled, row_max = _scaled_logits(logits, temperature)
-    return -row_max - temperature * torch.logsumexp(scaled, dim=1)
+    temperature = float(temperature)
+    lse = torch.logsumexp(scaled, dim=1)
+    score = -row_max - temperature * lse
+    finite = torch.isfinite(score)
+    if not finite.all():
+        # A large correction can overflow before it cancels a negative maximum.
+        half_score = -row_max * 0.5 - (temperature * 0.5) * lse
+        score = torch.where(finite, score, half_score * 2)
+        if not torch.isfinite(score).all():
+            raise OverflowError("Energy score is outside the finite floating-point range.")
+    return score
