@@ -15,7 +15,7 @@ Save disjoint train/validation indices (45k/5k, together covering official 50k t
 - `src.common.inference.load_model(checkpoint_path, device)`
 - `src.common.inference.predict_logits(model, dataloader, device)`
 - `src.common.utils.save_logits(path, logits, labels, sample_ids)` / `load_logits(path)`
-- `src.common.scores.msp(logits, T=1.0)`, `maxlogit(logits)`, `energy(logits, T=1.0)` — NumPy-compatible raw logits; all return high=OOD scores. Use `1-msp`, `-maxlogit`, `-energy` for high=confidence.
+- `src.common.scores.msp(logits, T=1.0)`, `maxlogit(logits)`, `energy(logits, T=1.0)` — shared API tracked in [PR #1](https://github.com/halilabaci/knowing-when-not-to-predict/pull/1). Accept raw NumPy logits from inference or NPZ files; all return high=OOD scores. Use `1-msp`, `-maxlogit`, `-energy` for high=confidence.
 
 ```bash
 python -c "import hashlib,pathlib; print(hashlib.sha256(pathlib.Path('checkpoints/resnet18_seed42.pth').read_bytes()).hexdigest())"

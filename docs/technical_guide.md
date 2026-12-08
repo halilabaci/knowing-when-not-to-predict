@@ -105,7 +105,7 @@ save_logits("outputs/test_logits.npz", logits, labels, ids)
 
 Use cpu when CUDA is unavailable. Loader yields (image, original label, original ID). For seeds 43/44 pass the matching checkpoint path and save under `outputs/seed43/` or `outputs/seed44/`. Do not write primary and additional runs into the same paths. See [data contract](data_contract.md).
 
-Shared scores are implemented for NumPy arrays of finite raw logits `(N,10)`:
+The shared score module is tracked in [PR #1](https://github.com/halilabaci/knowing-when-not-to-predict/pull/1). Once integrated, use it with finite raw NumPy logits `(N,10)`:
 
 ```python
 from src.common.scores import msp, maxlogit, energy

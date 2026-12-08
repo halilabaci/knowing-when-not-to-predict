@@ -7,7 +7,7 @@ Reference: `Proje_Yol_Haritasi_v2.docx` (10-page team roadmap). This update is a
 - All project documents now use seed 42 as the primary run and seeds 43/44 as required repeat runs, primary checkpoint day 1, three-score rejection, five OOD comparisons, mixed stream, probability ensemble and three primary research questions.
 - V2 configuration adds a seed list, split seed, score lists, mixed coverage settings and ensemble settings. The training CLI consumes the model, data and training configuration.
 - The four dataset helper scripts and existing dataset tests are retained unchanged. Dataset list and official download sources did not change. Persons 1 and 3 need raw data for their respective inference tasks; Person 2 works from NPZ files.
-- Added the shared `src/common/scores.py` and score-direction tests. No changes to existing team training/calibration/OOD/robustness/selective implementations. Person 3 should use the common module in OOD runner rather than duplicate formulas.
+- Person 3 maintains the shared `src/common/scores.py` and score tests in [PR #1](https://github.com/halilabaci/knowing-when-not-to-predict/pull/1). Calibration, OOD and selective prediction use this shared module.
 - PR policy, one run.json per seed, proposal/report and the day 4 experiment freeze follow V2. The team chose to keep the GitHub repository public. This decision updates the visibility guidance only. Experiment artifacts and private access links remain outside Git.
 
 ## Technical conventions to confirm together
