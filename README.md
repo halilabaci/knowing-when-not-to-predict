@@ -35,6 +35,7 @@ Improvements are hypotheses, not guaranteed outcomes.
 | Python, PyTorch, GPU and model setup | [Technical guide](docs/technical_guide.md) |
 | Download and verify datasets / shared storage | [Dataset setup](docs/data_setup.md) |
 | Checkpoints, logits, split and run.json | [Data contract](docs/data_contract.md) |
+| Measured seed 42 baseline and files for Persons 2 and 3 | [Seed 42 team handoff](docs/seed42_handoff.md) |
 | Scores, temperatures, metrics, mixed stream, ensemble | [Experiment protocol](docs/experiment_protocol.md) |
 | Branches, commits, PRs, review | [Contributing](CONTRIBUTING.md) |
 | Migration decisions and remaining implementation | [V2 migration notes](docs/v2_migration.md) |
