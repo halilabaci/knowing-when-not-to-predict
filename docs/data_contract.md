@@ -1,77 +1,60 @@
-# Shared experiment contract
+# Shared data contract — V2
 
-## Model and inputs
+All primary comparisons use seed 42 and the same final checkpoint, split and preprocessing. Additional seeds 43/44 are separate runs of the same architecture. Changes to shared interfaces require a teammate-reviewed PR.
 
-`src.models.resnet.build_model()` constructs the same CIFAR-ResNet18 for every member.
-Input: RGB, 32x32, normalized using the fixed values in `src/common/datasets.py`
-(also recorded in the YAML config). Keep these in sync if changing them.
-Output: 10 **raw logits** in CIFAR-10 class order.
-No softmax before saving logits. Use eval mode for inference.
+## Inputs and split
 
-Person 1: save the seeded 45,000 / 5,000 split indices separately; use the official
-10,000 test samples only for evaluation. Wrap datasets so inference batches
-contain `(image, original_dataset_label, original_dataset_index)`.
+`src.models.resnet.build_model()` constructs a CIFAR-adapted ResNet18, 32×32 RGB, ten raw logits, no pretrained weights. Class order: airplane, automobile, bird, cat, deer, dog, frog, horse, ship, truck. Shared mean=(0.4914, 0.4822, 0.4465), std=(0.2470, 0.2435, 0.2616). Train random augmentation only; validation/test/SVHN/CIFAR-10-C use deterministic `get_eval_transform()`.
 
-## Checkpoint
+Save disjoint train/validation indices (45k/5k, together covering official 50k training set); official 10k test is never used for tuning. Proposed V2 implementation convention: use one split seed 42 for all training seeds so variation isolates training randomness. Record it in run.json; if team chooses different splits, document it and fit T separately. Inference batch `(image, original_label, original_index)`; `model.eval()` and `torch.inference_mode()`.
 
-Store `checkpoints/resnet18.pth` as a dictionary with key `model_state_dict`.
-Record configuration, seed, checkpoint SHA-256, chosen epoch, validation accuracy,
-exact package versions and split indices in the shared run metadata.
-Save best model by validation accuracy, not test accuracy.
-For training resumption, store optimizer/scheduler state in a separate checkpoint.
+## Checkpoint and shared API
 
-## Outputs
+`checkpoints/resnet18_seed42.pth` (primary), `checkpoints/resnet18_seed43.pth`, `checkpoints/resnet18_seed44.pth`. Each is a PyTorch dictionary containing `model_state_dict`, best by validation accuracy. Separate resumable optimizer/scheduler/AMP state; keep provisional artifacts separate. Load trusted weights only. Use the existing API:
 
-All files are non-pickled NumPy NPZ:
+- `src.common.inference.load_model(checkpoint_path, device)`
+- `src.common.inference.predict_logits(model, dataloader, device)`
+- `src.common.utils.save_logits(path, logits, labels, sample_ids)` / `load_logits(path)`
+- `src.common.scores.msp(logits, T=1.0)`, `maxlogit(logits)`, `energy(logits, T=1.0)` — NumPy-compatible raw logits; all return high=OOD scores. Use `1-msp`, `-maxlogit`, `-energy` for high=confidence.
 
-- `logits`: float32, shape `(N, 10)`.
-- `labels`: int64, shape `(N,)`, original dataset labels.
-- `sample_ids`: int64, shape `(N,)`, original dataset indices, unique per file.
-
-Paths:
-
-```
-outputs/val_logits.npz
-outputs/test_logits.npz
-outputs/svhn_logits.npz
-outputs/corruptions/gaussian_noise_s1.npz
-outputs/corruptions/motion_blur_s1.npz
-outputs/corruptions/fog_s1.npz
-...
+```bash
+python -c "import hashlib,pathlib; print(hashlib.sha256(pathlib.Path('checkpoints/resnet18_seed42.pth').read_bytes()).hexdigest())"
 ```
 
-Corruption filenames encode type and severity; each type/severity is a separate
-file of 10,000 images, aligned to the original CIFAR-10 test sample IDs.
-Verify label alignment for all severities. Store run metadata in a separate JSON
-manifest with checkpoint hash, dataset split, corruption/severity, count and paths.
-Share `temperature.json` (positive fitted T, validation split and checkpoint hash).
+## NPZ and run layout
 
-## Calibration
+Use `save_logits/load_logits`, `allow_pickle=False`. Arrays: `logits` float32 `(N,10)` finite raw scores; `labels` int64 `(N,)` original labels in 0..9; `sample_ids` int64 `(N,)` unique original index within each file. Do not store softmax instead of logits. SVHN labels are digits, not CIFAR labels.
 
-Fit T > 0 using validation NLL only. Freeze T and apply to all test conditions.
-Compute top-label ECE using 15 fixed equal-width bins, NLL, and multiclass Brier
-(mean over samples of the sum of squared per-class probability errors).
-Report calibration before and after temperature scaling.
+```text
+checkpoints/resnet18_seed42.pth
+checkpoints/resnet18_seed43.pth
+checkpoints/resnet18_seed44.pth
+splits/train_indices.npy
+splits/val_indices.npy
+outputs/
+  run.json                     # seed 42
+  temperature.json             # fitted on seed 42 validation
+  val_logits.npz               # 5,000
+  test_logits.npz              # 10,000
+  svhn_logits.npz              # 26,032
+  corruptions/
+    gaussian_noise_s1.npz       # 10,000 per file
+    motion_blur_s1.npz
+    fog_s1.npz
+    ... s2 through s5 for each corruption
+  seed43/                      # same layout including run.json and temperature.json
+  seed44/                      # same layout including run.json and temperature.json
+  mixed/                       # mixed-stream results; distinguish seeds/methods
+```
 
-## OOD
+Corruption IDs are original clean test indices, not 50k array offsets. Verify labels vs clean test per severity. For mixed-stream aggregation the same clean ID recurs across conditions; use composite identities `(dataset_or_condition, original_id)` and a deterministic unique integer mapping across the pool (do not concatenate duplicate raw IDs). Keep original IDs for alignment. For ensemble align rows by dataset/condition and sample ID, confirm labels match, and align class order. Do not average arrays by position without validation.
 
-CIFAR-10 test = ID; SVHN test = OOD. SVHN digit labels are not CIFAR-10 labels.
-Binary OOD target: ID=0, OOD=1. Higher scores mean more likely OOD.
-MSP-derived OOD score = 1 - max softmax probability.
-Energy = -T * logsumexp(logits / T).
-Compare T=1 with the temperature fitted on CIFAR-10 validation; never fit T on SVHN.
-Report AUROC, AUPR-Out (average precision, OOD positive), and FPR95:
-fraction of OOD samples incorrectly accepted when ID acceptance is at least 95%.
-State class prevalence and score/threshold tie handling.
+## Minimal metadata
 
-## Selective classification
+One `run.json` per training seed; append the output inventory to that file rather than requiring separate run manifests for every condition. Minimum fields: `config` (actual settings or frozen reference), `seed`, `selected_epoch`, `checkpoint_sha256`, `git_commit`, `date` (ISO). Record split reference, verified package/runtime versions (once in shared environment record), device, and deviations for reproducibility. For output inventory store path, dataset/split or corruption/severity, count and checkpoint association. `source_manifest.json` generated by the dataset downloader is integrity metadata, not an additional experiment run manifest.
 
-Accept if maximum softmax confidence >= threshold.
-Coverage = accepted / total; selective risk = errors among accepted / accepted.
-Risk is undefined when no sample is accepted.
-Select fixed operating thresholds from validation (e.g. 80%, 90%, 95% coverage).
-Report realized test coverage and risk; also sweep scores for descriptive
-risk-coverage curves on clean and corrupted test data.
-AURC: mean cumulative risk across ranked acceptance prefixes;
-use a documented deterministic tie convention. Lower is better.
-Compare calibrated and uncalibrated scores without assuming improvement.
+Person 2 supplies `temperature.json`: `temperature` positive float, `fit_split: validation`, validation reference and `checkpoint_sha256`. Person 1 reuses the fit routine for seeds 43/44, keeping a separate T per model; apply T unchanged to that model's test conditions. Never fit on SVHN/test. Save small sanitized result summaries in `results/tables/` and plots in `results/figures/`; full data, weights, logits, split arrays and private paths outside Git. If the checkpoint changes, regenerate dependent outputs.
+
+## Handoffs
+
+Person 1 → everyone: primary checkpoint, split, clean NPZ and run.json (day 2 morning); primary SVHN logits (coordinate with Person 3). Person 3 → Person 2: 15 primary corruption NPZ files; also share loaders/scores with Person 1. Person 2 → Person 3/1: primary T and reusable calibration/selective routines. Person 1 produces extra-seed logits, mixed results and seed/ensemble summary. Consumers check checkpoint hash, count, dtype, shape, original IDs and labels before computing metrics. See [experiment protocol](experiment_protocol.md) and [dataset setup](data_setup.md).
