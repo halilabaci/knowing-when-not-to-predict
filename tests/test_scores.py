@@ -1,6 +1,7 @@
 import math
 from sys import float_info
 
+import numpy as np
 import pytest
 import torch
 
@@ -153,6 +154,31 @@ def test_scores_keep_normal_float32_dtype_and_values():
         rtol=0,
         atol=0,
     )
+
+
+@pytest.mark.parametrize("score", [msp, maxlogit, energy])
+def test_numpy_scores_match_tensor_scores_without_changing_input(score):
+    logits = np.arange(30, dtype=np.float32).reshape(3, 10)[:, ::-1]
+    logits.setflags(write=False)
+    expected = score(torch.from_numpy(logits.copy())).numpy()
+    original = logits.copy()
+
+    result = score(logits)
+
+    assert isinstance(result, np.ndarray)
+    assert result.dtype == np.float32
+    np.testing.assert_array_equal(result, expected)
+    np.testing.assert_array_equal(logits, original)
+
+
+@pytest.mark.parametrize("score", [msp, energy])
+def test_temperature_keyword_matches_documented_alias(score):
+    logits = np.array([[0.0, 1.0]], dtype=np.float32)
+    np.testing.assert_array_equal(score(logits, T=2.0), score(logits, temperature=2.0))
+    with pytest.raises(TypeError, match="only one"):
+        score(logits, temperature=1.0, T=2.0)
+    with pytest.raises(ValueError, match="temperature.*finite positive"):
+        score(logits, T=None)
 
 
 @pytest.mark.skipif(not torch.cuda.is_available(), reason="CUDA is unavailable")
