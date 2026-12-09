@@ -54,16 +54,20 @@ class CIFAR10C(Dataset):
             raise ValueError(f"{self._images_path.name} must have dtype uint8.")
 
         labels = _load_npy(root / "labels.npy")
-        if labels.shape != (count,):
-            raise ValueError(f"labels.npy must have shape ({count},).")
+        if labels.shape not in ((_SAMPLES_PER_SEVERITY,), (count,)):
+            raise ValueError(f"labels.npy must have shape ({_SAMPLES_PER_SEVERITY},) or ({count},).")
         if not np.issubdtype(labels.dtype, np.integer) or labels.min() < 0 or labels.max() > 9:
             raise ValueError("labels.npy must contain integer labels in 0..9.")
-        label_blocks = labels.reshape(_SEVERITIES, _SAMPLES_PER_SEVERITY)
-        if not np.all(label_blocks == label_blocks[0]):
-            raise ValueError("labels.npy blocks must match in original test order across severities.")
 
-        self._start = (int(severity) - 1) * _SAMPLES_PER_SEVERITY
-        self._labels = label_blocks[severity - 1].copy()
+        severity_index = int(severity) - 1
+        if labels.shape == (count,):
+            label_blocks = labels.reshape(_SEVERITIES, _SAMPLES_PER_SEVERITY)
+            if not np.all(label_blocks == label_blocks[0]):
+                raise ValueError("labels.npy blocks must match in original test order across severities.")
+            labels = label_blocks[severity_index]
+
+        self._start = severity_index * _SAMPLES_PER_SEVERITY
+        self._labels = labels.copy()
         self._transform = get_eval_transform()
 
     def __len__(self) -> int:

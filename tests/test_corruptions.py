@@ -14,26 +14,37 @@ _LABELS = (7, 0, 4)
 
 
 @pytest.fixture
-def cifar10c_files(tmp_path, monkeypatch):
+def cifar10c_images(tmp_path, monkeypatch):
     monkeypatch.setattr(corruptions, "_SAMPLES_PER_SEVERITY", len(_LABELS))
     shape = (5 * len(_LABELS), 32, 32, 3)
     for corruption_index, name in enumerate(corruptions.CORRUPTIONS):
         values = corruption_index * shape[0] + np.arange(shape[0], dtype=np.uint8)
         images = np.broadcast_to(values[:, None, None, None], shape)
         np.save(tmp_path / f"{name}.npy", images)
-    np.save(tmp_path / "labels.npy", np.tile(np.array(_LABELS, dtype=np.uint8), 5))
     return tmp_path
+
+
+@pytest.fixture(params=[pytest.param(1, id="shared"), pytest.param(5, id="repeated")])
+def label_repetitions(request):
+    return request.param
+
+
+@pytest.fixture
+def cifar10c_files(cifar10c_images, label_repetitions):
+    labels = np.tile(np.array(_LABELS, dtype=np.uint8), label_repetitions)
+    np.save(cifar10c_images / "labels.npy", labels)
+    return cifar10c_images
 
 
 @pytest.mark.parametrize("severity", range(1, 6))
 @pytest.mark.parametrize("corruption", corruptions.CORRUPTIONS)
-def test_reads_first_and_last_sample_from_correct_block(cifar10c_files, corruption, severity):
+def test_reads_samples_from_correct_block(cifar10c_files, corruption, severity):
     dataset = corruptions.CIFAR10C(cifar10c_files, corruption, severity)
     assert len(dataset) == len(_LABELS)
 
     transform = get_eval_transform()
     file_value_start = corruptions.CORRUPTIONS.index(corruption) * 5 * len(_LABELS)
-    for index in (0, len(dataset) - 1):
+    for index in range(len(dataset)):
         image, label, sample_id = dataset[index]
         pixel = file_value_start + (severity - 1) * len(_LABELS) + index
         raw_image = np.full((32, 32, 3), pixel, dtype=np.uint8)
@@ -41,6 +52,20 @@ def test_reads_first_and_last_sample_from_correct_block(cifar10c_files, corrupti
         assert image.dtype == torch.float32
         torch.testing.assert_close(image, transform(raw_image))
         assert (label, sample_id) == (_LABELS[index], index)
+
+
+def test_accepts_full_size_labels_and_preserves_test_ids(tmp_path, monkeypatch, label_repetitions):
+    # Keep the real sample counts while reducing the synthetic image file size.
+    monkeypatch.setattr(corruptions, "_IMAGE_SHAPE", (1, 1, 3))
+    labels = np.arange(10_000, dtype=np.int64) % 10
+    np.save(tmp_path / "labels.npy", np.tile(labels, label_repetitions))
+    np.save(tmp_path / "fog.npy", np.zeros((50_000, 1, 1, 3), dtype=np.uint8))
+
+    for severity in range(1, 6):
+        dataset = corruptions.CIFAR10C(tmp_path, "fog", severity)
+        assert len(dataset) == 10_000
+        for index in (0, 4321, 9999):
+            assert dataset[index][1:] == (labels[index], index)
 
 
 def test_indices_stay_within_selected_severity(cifar10c_files):
@@ -74,46 +99,58 @@ def test_reports_missing_file(tmp_path):
      ((15, 3, 32, 32), np.uint8, "shape"),
      ((15, 32, 32, 3), np.float32, "dtype uint8")],
 )
-def test_rejects_invalid_image_array(cifar10c_files, shape, dtype, message):
-    np.save(cifar10c_files / "fog.npy", np.zeros(shape, dtype=dtype))
+def test_rejects_invalid_image_array(cifar10c_images, shape, dtype, message):
+    np.save(cifar10c_images / "fog.npy", np.zeros(shape, dtype=dtype))
     with pytest.raises(ValueError, match=message):
-        corruptions.CIFAR10C(cifar10c_files, "fog", 1)
+        corruptions.CIFAR10C(cifar10c_images, "fog", 1)
+
+
+@pytest.mark.parametrize("shape", [(0,), (2,), (14,), (3, 1), (5, 3)])
+def test_rejects_invalid_label_shape(cifar10c_images, shape):
+    np.save(cifar10c_images / "labels.npy", np.zeros(shape, dtype=np.int64))
+    with pytest.raises(ValueError, match=r"labels.npy must have shape \(3,\) or \(15,\)"):
+        corruptions.CIFAR10C(cifar10c_images, "fog", 1)
 
 
 @pytest.mark.parametrize(
-    ("labels", "message"),
-    [([0] * 3, "shape"),
-     ([0.0] * 15, "integer labels"),
-     ([0] * 14 + [10], "integer labels"),
-     ([0] * 14 + [-1], "integer labels"),
-     (list(_LABELS) * 4 + [0, 7, 4], "blocks must match")],
+    ("dtype", "last_label"),
+    [(np.float32, 0), (np.bool_, False), (np.uint8, 10), (np.int64, -1)],
 )
-def test_rejects_invalid_labels(cifar10c_files, labels, message):
-    np.save(cifar10c_files / "labels.npy", labels)
-    with pytest.raises(ValueError, match=message):
-        corruptions.CIFAR10C(cifar10c_files, "fog", 1)
+def test_rejects_invalid_labels(cifar10c_images, label_repetitions, dtype, last_label):
+    labels = np.zeros(len(_LABELS) * label_repetitions, dtype=dtype)
+    labels[-1] = last_label
+    np.save(cifar10c_images / "labels.npy", labels)
+    with pytest.raises(ValueError, match=r"integer labels in 0\.\.9"):
+        corruptions.CIFAR10C(cifar10c_images, "fog", 1)
 
 
-def test_rejects_truncated_file(cifar10c_files):
-    path = cifar10c_files / "fog.npy"
+def test_rejects_inconsistent_repeated_blocks(cifar10c_images):
+    labels = list(_LABELS) * 4 + [0, 7, 4]
+    np.save(cifar10c_images / "labels.npy", labels)
+    with pytest.raises(ValueError, match="blocks must match"):
+        corruptions.CIFAR10C(cifar10c_images, "fog", 1)
+
+
+def test_rejects_truncated_file(cifar10c_images):
+    path = cifar10c_images / "fog.npy"
     with path.open("r+b") as file:
         file.truncate(path.stat().st_size - 1)
     with pytest.raises(ValueError, match="Invalid NPY file.*fog.npy"):
-        corruptions.CIFAR10C(cifar10c_files, "fog", 1)
+        corruptions.CIFAR10C(cifar10c_images, "fog", 1)
 
 
-def test_rejects_trailing_bytes(cifar10c_files):
-    with (cifar10c_files / "fog.npy").open("ab") as file:
+def test_rejects_trailing_bytes(cifar10c_images):
+    with (cifar10c_images / "fog.npy").open("ab") as file:
         file.write(b"extra")
     with pytest.raises(ValueError, match="Invalid NPY file size.*fog.npy"):
-        corruptions.CIFAR10C(cifar10c_files, "fog", 1)
+        corruptions.CIFAR10C(cifar10c_images, "fog", 1)
 
 
-def test_rejects_npz_disguised_as_npy(cifar10c_files):
-    with (cifar10c_files / "fog.npy").open("wb") as file:
+def test_rejects_npz_disguised_as_npy(cifar10c_images):
+    with (cifar10c_images / "fog.npy").open("wb") as file:
         np.savez(file, images=np.zeros(1))
     with pytest.raises(ValueError, match="single NPY array.*fog.npy"):
-        corruptions.CIFAR10C(cifar10c_files, "fog", 1)
+        corruptions.CIFAR10C(cifar10c_images, "fog", 1)
 
 
 def test_worker_serialization_reopens_readonly_memmap(cifar10c_files):
