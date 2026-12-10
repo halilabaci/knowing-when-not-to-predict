@@ -1,0 +1,11 @@
+{
+  "temperature": 1.4718236181522855,
+  "fit_split": "validation",
+  "fit_objective": "mean_nll",
+  "seed": 42,
+  "checkpoint_sha256": "99d1e25ad094a5ed276e6ccd2615f5ac6e20301bce641aa8887db7c169c4ae98",
+  "validation_nll_before": 0.20254674057886365,
+  "validation_nll_after": 0.17633471432921244,
+  "date": "2026-12-09T17:06:56+00:00",
+  "validation_count": 5000
+}
