@@ -59,11 +59,14 @@ def write_temperature_json(path, temperature, logits, labels, *, validation_path
     return record
 
 
-def load_temperature(path, checkpoint_sha256=None):
-    record = json.loads(Path(path).read_text(encoding="utf-8"))
-    temperature = float(record["temperature"])
-    if not np.isfinite(temperature) or temperature <= 0 or record.get("fit_split") != "validation":
+def load_temperature(path, checkpoint_sha256=None, *, seed=None):
+    record = json.loads(Path(path).read_text(encoding="utf-8-sig"))
+    temperature = record.get("temperature") if isinstance(record, dict) else None
+    if (type(temperature) not in (int, float) or not np.isfinite(float(temperature))
+            or temperature <= 0 or record.get("fit_split") != "validation"):
         raise ValueError("temperature.json must hold a positive T fitted on validation.")
     if checkpoint_sha256 and record.get("checkpoint_sha256") != checkpoint_sha256:
         raise ValueError("temperature.json belongs to a different checkpoint.")
-    return temperature
+    if seed is not None and record.get("seed") != seed:
+        raise ValueError("temperature.json belongs to a different seed.")
+    return float(temperature)
