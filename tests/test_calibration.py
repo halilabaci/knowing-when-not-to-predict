@@ -1,9 +1,12 @@
+import csv
 import json
 import math
+from pathlib import Path
 
 import numpy as np
 import pytest
 
+from scripts.plot_confidence_severity import confidence_figure
 from src.calibration.metrics import (
     bin_indices,
     brier_score,
@@ -82,3 +85,24 @@ def test_temperature_json_round_trip_and_checkpoint_guard(tmp_path):
 def test_non_positive_temperature_is_rejected(bad):
     with pytest.raises(ValueError):
         negative_log_likelihood(np.zeros((1, 3)), np.array([0]), bad)
+
+
+def test_confidence_severity_plots_both_temperatures_from_calibration_csv():
+    path = Path(__file__).resolve().parents[1] / "results/tables/calibration_seed42.csv"
+    with path.open(encoding="utf-8", newline="") as stream:
+        rows = list(csv.DictReader(stream))
+    figure = confidence_figure(path)
+    assert [axis.get_title() for axis in figure.axes] == ["Gaussian Noise", "Motion Blur", "Fog"]
+    for corruption, axis in zip(("gaussian_noise", "motion_blur", "fog"), figure.axes, strict=True):
+        for source, line in zip(("T=1", "validation_T"), axis.lines, strict=True):
+            clean = next(row for row in rows if row["dataset"] == "cifar10" and row["corruption"] == "clean"
+                         and row["severity"] == "0" and row["temperature_source"] == source)
+            by_severity = {int(row["severity"]): row["mean_confidence"] for row in rows
+                           if row["dataset"] == "cifar10c" and row["corruption"] == corruption
+                           and row["temperature_source"] == source}
+            np.testing.assert_array_equal(line.get_xdata(), range(6))
+            expected = [clean["mean_confidence"], *(by_severity[s] for s in range(1, 6))]
+            np.testing.assert_array_equal(line.get_ydata(), list(map(float, expected)))
+    legend = [entry.get_text() for entry in figure.legends[0].get_texts()]
+    validation = next(row for row in rows if row["dataset"] == "cifar10" and row["temperature_source"] == "validation_T")
+    assert legend == ["T=1", f"Validation T={float(validation['temperature']):.4f}"]
