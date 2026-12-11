@@ -35,7 +35,7 @@ Geifman and El-Yaniv frame selective classification as a trade-off between cover
 
 Split seed 42 defined the same disjoint 45,000/5,000 split for training seeds 42, 43 and 44. All checkpoints were selected by clean validation accuracy. We held out the official CIFAR-10 test set for evaluation. Original IDs align each corruption with the corresponding clean test images and align the three models for ensembling. Each corruption condition contributes a distinct block of IDs to the mixed ranking. [Data contract](../docs/data_contract.md)
 
-The CIFAR-adapted ResNet-18 uses a 3 × 3 stride-1 input convolution, an identity layer in place of the initial max-pool and a ten-class output. The models were trained from scratch for 50 epochs with batch size 128, cross-entropy, SGD with momentum 0.9, initial learning rate 0.1 and weight decay 0.0005. A cosine scheduler controlled the learning rate. Training used random augmentation, and evaluation used deterministic transforms with shared normalization. [Model implementation](../src/models/resnet.py) · [Training configuration](../configs/resnet18.yaml)
+The CIFAR-adapted ResNet-18 uses a 3 × 3 stride-1 input convolution, an identity layer in place of the initial max-pool and a ten-class output. The models were trained from scratch for 50 epochs with batch size 128, cross-entropy, SGD with momentum 0.9, initial learning rate 0.1 and weight decay 0.0005. A cosine scheduler controlled the learning rate, and training on the GPU used automatic mixed precision. Training used random augmentation, and evaluation used deterministic transforms with shared normalization. [Model implementation](../src/models/resnet.py) · [Training configuration](../configs/resnet18.yaml)
 
 ## 4. Methods and experiment matrix
 
@@ -76,6 +76,10 @@ The mixed stream has 186,032 examples per model, comprising 10,000 clean (5.38%)
 | 44 | 48 | 94.32% | 93.92% | 0.9392 | 1.5155 |
 
 The three-seed mean test accuracy was 93.80%, with a sample standard deviation of 0.16 percentage points. [Seed 42](../results/tables/baseline_seed42.csv) · [Seed 43](../results/tables/baseline_seed43.csv) · [Seed 44](../results/tables/baseline_seed44.csv)
+
+For seed 42, validation loss reached its plateau near the selected epoch while training accuracy approached 100%. The learning curves for seeds 43 and 44 follow the same pattern. [Seed 43 curves](../results/figures/learning_curves_seed43.png) · [Seed 44 curves](../results/figures/learning_curves_seed44.png) · [Seed 42 confusion matrix](../results/figures/confusion_seed42.png)
+
+![Seed 42 training and validation curves](../results/figures/learning_curves_seed42.png)
 
 ### 5.2 Calibration and corruption robustness
 
