@@ -55,7 +55,7 @@ python -m pip check
 python -m pytest
 ```
 
-Python 3.11/3.12 recommended. Keep a compatible PyTorch/torchvision GPU pair on Colab/Kaggle. Validate the shared runtime and pin the agreed dependency versions once; the starter requirements currently contain version ranges. CPU is adequate for metric development; confirm actual GPU timing on day 1.
+Python 3.11 or 3.12 is recommended. Use a compatible PyTorch and torchvision pair. Saved-logit analyses run on CPU. For GPU training or image inference, check CUDA availability before using `--device cuda`.
 
 ## Datasets and download commands
 
@@ -99,21 +99,33 @@ The primary checkpoint is `checkpoints/resnet18_seed42.pth`. Additional checkpoi
 
 `configs/`: experiment settings; `src/common/`: data, inference, NPZ and shared scores; `src/models/`, `src/training/`: model and baseline; `src/calibration/`, `src/selective/`: calibration/rejection; `src/ood/`, `src/robustness/`: OOD and corruption; `src/visualization/`: shared plots; `scripts/`: entry points; `tests/`: checks; `notebooks/`: exploration; `results/tables/`, `results/figures/`: small summaries; `reports/`: proposal, report, slides; `docs/`: handbook. `data/`, `checkpoints/`, `outputs/`: ignored local/shared artifacts.
 
-## Minimum deliverables
+## Reproduce evaluation from saved logits
 
-- [ ] Proposal, report skeleton, seeded splits, three checkpoints and baseline results
-- [ ] Clean and corruption calibration (ECE/NLL/Brier, confidence, reliability diagrams)
-- [ ] Five OOD comparisons (MSP and Energy at two T settings, MaxLogit once)
-- [ ] All 15 corruption conditions with accuracy and confidence trends
-- [ ] Three-score selective evaluation on clean and corrupted inputs; validation thresholds and AURC
-- [ ] Mixed stream risk-coverage, AURC, Risk@80/90% coverage
-- [ ] Three-seed mean ± std for main metrics; probability ensemble row
-- [ ] Reproducible commands, targeted tests, results and one run.json per seed
-- [ ] Final report, presentation and rehearsal
+Restore the verified seed bundles from the team handoff. Each bundle needs `run.json`, `temperature.json`, validation and clean test logits, SVHN logits, and all 15 corruption files under `corruptions/`. Place the three checkpoints under `checkpoints/`. The commands below assume the seed 42 bundle is under `outputs/day4-handoff/seed42` and the other bundles are under `outputs/seed43` and `outputs/seed44`. [Artifact layout and integrity checks](docs/data_contract.md)
 
-Optional only after core: ViT, CIFAR-100, additional methods, demo.
+```bash
+python -m src.ood.evaluate --id-logits outputs/day4-handoff/seed42/test_logits.npz --ood-logits outputs/day4-handoff/seed42/svhn_logits_seed42_verified.npz --run-manifest outputs/day4-handoff/seed42/run.json --temperature-json outputs/day4-handoff/seed42/temperature.json --checkpoint checkpoints/resnet18_seed42.pth --results-root outputs/verify/ood
+python -m scripts.run_mixed_ensemble --seed42-root outputs/day4-handoff/seed42 --result-root outputs/verify/mixed
+```
 
-**Implementation status:** the [training CLI](docs/technical_guide.md#train-and-measure-the-baseline) persists the disjoint CIFAR-10 split and supports an epoch benchmark, validation-selected weights and resumption. The [clean evaluator](docs/technical_guide.md#export-the-clean-baseline) exports logits, accuracy, macro F1, confusion counts and learning curves. The calibration, OOD/robustness, selective, ensemble and mixed-stream runners remain team tasks.
+To reproduce seed 42 calibration and selective results, pass a working copy of the seed 42 bundle as `--output-root`. This runner fits and writes `temperature.json` in its input bundle. Put its result files in a separate directory.
+
+```bash
+python -m scripts.run_calibration_selective --seed 42 --output-root outputs/verify/seed42-bundle --results-root outputs/verify/calibration
+```
+
+Compare the two mixed-stream CSV files under `outputs/verify/mixed/tables/` with the committed versions. The verified run evaluates 186,032 examples per model and produces 16 per-model rows and six summary rows. Training, checkpoint selection and clean-logit export are documented in the [technical guide](docs/technical_guide.md#train-and-measure-the-baseline). To regenerate SVHN and corruption logits for seeds 43 and 44, follow the [additional-seed export instructions](https://github.com/halilabaci/knowing-when-not-to-predict/pull/6).
+
+## Results
+
+| Experiment | Reported outputs |
+|---|---|
+| Clean baseline | [Seed 42](results/tables/baseline_seed42.csv), [seed 43](results/tables/baseline_seed43.csv), [seed 44](results/tables/baseline_seed44.csv) |
+| Calibration and selective prediction | [Calibration metrics](results/tables/calibration_seed42.csv), [validation thresholds](results/tables/selective_thresholds_seed42.csv), [risk–coverage curves](results/figures/risk_coverage_seed42.png) |
+| OOD detection and corruption | [Five OOD comparisons](results/tables/ood_seed42.csv), [15 corruption conditions](results/tables/robustness_seed42.csv), [OOD ROC curves](results/figures/ood_roc_seed42.png) |
+| Mixed stream and probability ensemble | [Per-model metrics](results/tables/mixed_seed_metrics.csv), [across-seed summary](results/tables/mixed_seed_summary.csv), [risk–coverage curves](results/figures/mixed_risk_coverage.png) |
+
+The three individual runs averaged 93.80% clean accuracy with a sample standard deviation of 0.16 percentage points. At T=1 the probability ensemble reached 94.80% clean accuracy, and mixed MSP AURC decreased from 0.15650 for the mean individual baseline to 0.14348. The [model, data and mixed-stream report](reports/day4_model_data_mixed.md) explains the comparison, the research questions and the limits of the benchmark.
 
 ## References
 
