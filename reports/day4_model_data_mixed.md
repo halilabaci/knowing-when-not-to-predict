@@ -56,10 +56,10 @@ The individual-model rows use three runs and report mean ± sample standard devi
 | Score | Temperature | Clean ECE ↓ | OOD AUROC ↑ | Mixed AURC ↓ | Risk@80% ↓ | Risk@90% ↓ |
 | --- | --- | ---: | ---: | ---: | ---: | ---: |
 | MSP | 1 | 0.03331 ± 0.00026 | 0.90998 ± 0.00636 | 0.15650 ± 0.00695 | 30.00% | 34.67% |
-| MSP | Validation fit | 0.00909 ± 0.00160 | 0.91342 ± 0.00586 | 0.15643 ± 0.00699 | 29.81% | 34.50% |
+| MSP | Validation fit | 0.00909 ± 0.00159 | 0.91342 ± 0.00586 | 0.15643 ± 0.00699 | 29.81% | 34.50% |
 | MaxLogit | Raw | 0.03331 ± 0.00026 | 0.90773 ± 0.00917 | 0.16732 ± 0.00650 | 29.76% | 34.52% |
 | Energy | 1 | 0.03331 ± 0.00026 | 0.90737 ± 0.01027 | 0.16818 ± 0.00646 | 29.88% | 34.60% |
-| Energy | Validation fit | 0.00909 ± 0.00160 | 0.90524 ± 0.01168 | 0.16968 ± 0.00650 | 30.06% | 34.67% |
+| Energy | Validation fit | 0.00909 ± 0.00159 | 0.90524 ± 0.01168 | 0.16968 ± 0.00650 | 30.06% | 34.67% |
 | Ensemble MSP | 1 | 0.01065 | 0.91442 | 0.14348 | 28.59% | 33.20% |
 
 Raw individual models reached 93.80% ± 0.16 percentage points in clean accuracy. The ensemble reached 94.80%. Its mixed AURC was 0.14348 compared with 0.15650 for the mean raw MSP baseline.
