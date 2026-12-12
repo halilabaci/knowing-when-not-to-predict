@@ -42,7 +42,7 @@ Improvements are hypotheses, not guaranteed outcomes.
 
 ## Quick start
 
-The repository is public by team decision. Accept the owner's collaborator invitation before pushing. Keep datasets, checkpoints, raw logits, split indices, credentials and private storage links outside Git. Clone once, then switch to your assigned branch and sync main (see CONTRIBUTING.md).
+The repository is public by team decision. Accept the owner's collaborator invitation before pushing. Keep datasets, checkpoints, raw logits, split indices, credentials and private storage links outside Git. The proposal, final report and presentation are submitted separately from the repository. Clone once, then switch to your assigned branch and sync main (see CONTRIBUTING.md).
 
 ```bash
 git clone https://github.com/halilabaci/knowing-when-not-to-predict.git
@@ -97,7 +97,7 @@ The primary checkpoint is `checkpoints/resnet18_seed42.pth`. Additional checkpoi
 
 ## Repository map
 
-`configs/`: experiment settings; `src/common/`: data, inference, NPZ and shared scores; `src/models/`, `src/training/`: model and baseline; `src/calibration/`, `src/selective/`: calibration/rejection; `src/ood/`, `src/robustness/`: OOD and corruption; `src/visualization/`: shared plots; `scripts/`: entry points; `tests/`: checks; `notebooks/`: exploration; `results/tables/`, `results/figures/`: small summaries; `reports/`: proposal, report, slides; `docs/`: handbook. `data/`, `checkpoints/`, `outputs/`: ignored local/shared artifacts.
+`configs/`: experiment settings; `src/common/`: data, inference, NPZ and shared scores; `src/models/`, `src/training/`: model and baseline; `src/calibration/`, `src/selective/`: calibration/rejection; `src/ood/`, `src/robustness/`: OOD and corruption; `src/visualization/`: shared plots; `scripts/`: entry points; `tests/`: checks; `notebooks/`: exploration; `results/tables/`, `results/figures/`: small summaries; `docs/`: handbook. `data/`, `checkpoints/`, `outputs/`: ignored local/shared artifacts.
 
 ## Reproduce evaluation from saved logits
 
@@ -125,7 +125,7 @@ Compare the two mixed-stream CSV files under `outputs/verify/mixed/tables/` with
 | OOD detection and corruption | [Five OOD comparisons](results/tables/ood_seed42.csv), [15 corruption conditions](results/tables/robustness_seed42.csv), [OOD ROC curves](results/figures/ood_roc_seed42.png) |
 | Mixed stream and probability ensemble | [Per-model metrics](results/tables/mixed_seed_metrics.csv), [across-seed summary](results/tables/mixed_seed_summary.csv), [risk–coverage curves](results/figures/mixed_risk_coverage.png) |
 
-The three individual runs averaged 93.80% clean accuracy with a sample standard deviation of 0.16 percentage points. At T=1 the probability ensemble reached 94.80% clean accuracy, and mixed MSP AURC decreased from 0.15650 for the mean individual baseline to 0.14348. The [model, data and mixed-stream report](reports/day4_model_data_mixed.md) explains the comparison, the research questions and the limits of the benchmark.
+The three individual runs averaged 93.80% clean accuracy with a sample standard deviation of 0.16 percentage points. At T=1 the probability ensemble reached 94.80% clean accuracy, and mixed MSP AURC decreased from 0.15650 for the mean individual baseline to 0.14348.
 
 ## References
 
