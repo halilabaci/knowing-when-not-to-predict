@@ -128,17 +128,16 @@ Knowing-When-Not-to-Predict/
 ├── splits/
 │   ├── train_indices.npy
 │   └── val_indices.npy
-├── outputs/
-│   ├── run.json              # seed 42
-│   ├── temperature.json
-│   ├── val_logits.npz
-│   ├── test_logits.npz
-│   ├── svhn_logits.npz
-│   ├── corruptions/          # 15 NPZ files
-│   ├── seed43/               # same layout, own run.json and temperature.json
-│   ├── seed44/               # same layout, own run.json and temperature.json
-│   └── mixed/                # results, labeled by seed/method
-└── reports/
+└── outputs/
+    ├── run.json              # seed 42
+    ├── temperature.json
+    ├── val_logits.npz
+    ├── test_logits.npz
+    ├── svhn_logits.npz
+    ├── corruptions/          # 15 NPZ files
+    ├── seed43/               # same layout, own run.json and temperature.json
+    ├── seed44/               # same layout, own run.json and temperature.json
+    └── mixed/                # results, labeled by seed/method
 ```
 
 - Person 1 supplies the primary seed-42 checkpoint, split indices, clean logits and run.json by day 2 morning; coordinates primary SVHN logits with Person 3, and supplies seed 43/44 outputs later.
