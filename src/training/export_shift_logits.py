@@ -1,4 +1,4 @@
-"""Export SVHN and CIFAR-10-C logits from the finalized seed 43 or 44 checkpoint."""
+"""Export SVHN and CIFAR-10-C logits from a finalized CIFAR-10 checkpoint."""
 
 import argparse
 import hashlib
@@ -91,7 +91,7 @@ def export_run(args, run_path, checkpoint):
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--seed", type=int, choices=(43, 44), required=True)
+    parser.add_argument("--seed", type=int, choices=(42, 43, 44), required=True)
     parser.add_argument("--dataset", choices=("all", "svhn", "cifar10c"), default="all")
     parser.add_argument("--data-root", type=Path, default=Path("data"))
     parser.add_argument("--output-root", type=Path, default=Path("outputs"))
@@ -101,7 +101,9 @@ def main(argv=None):
     if args.batch_size is not None and args.batch_size < 1:
         parser.error("--batch-size must be positive.")
 
-    run_path = args.output_root / f"seed{args.seed}" / "run.json"
+    # Match training, clean evaluation and calibration for the primary seed.
+    run_root = args.output_root if args.seed == 42 else args.output_root / f"seed{args.seed}"
+    run_path = run_root / "run.json"
     try:
         run = json.loads(run_path.read_text(encoding="utf-8-sig"))
         checkpoint = Path(run["checkpoint"].replace("\\", "/"))

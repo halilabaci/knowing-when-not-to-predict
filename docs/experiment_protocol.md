@@ -1,5 +1,10 @@
 # Experiment protocol — V2
 
+The following protocol records the original experiments. See [the paper guide](paper_v4.md)
+for the three-seed analysis, including the fixed validation thresholds, mixture grid and
+paired bootstrap. In the paper, Table II reports the fraction of clean images flagged
+at 95% OOD recall. The original E3 metric below reports SVHN acceptance at 95% clean acceptance.
+
 ## 1. Baseline and repeatability
 
 One CIFAR-ResNet18 architecture, training seeds 42, 43, 44. Seed 42 is the primary model. Start from configs/resnet18.yaml: 50 epochs, batch 128, SGD LR 0.1, momentum 0.9, weight decay 0.0005, cosine annealing, cross entropy, supported GPU AMP. Measure one epoch and record deviations. Use 45k train/5k validation, separate transforms, select by validation accuracy; official test for reporting only. Save epoch loss/accuracy, accuracy, macro F1 and confusion matrix. Use raw logits, fixed evaluation transform and one run.json per seed. See data contract for split and identity.
