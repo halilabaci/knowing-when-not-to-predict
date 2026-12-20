@@ -1,4 +1,4 @@
-"""Person 3: implement 1-MSP and energy scores; higher means more OOD.
+"""OOD scores for CIFAR-10 versus SVHN. Higher values indicate stronger OOD evidence."""
+from src.common.scores import energy, maxlogit, msp
 
-Starter module: implementation pending.
-"""
+__all__ = ["energy", "maxlogit", "msp"]
